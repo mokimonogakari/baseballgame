@@ -145,7 +145,26 @@ export function hitPoint(t,w,h,kind,dir) {
     ground, r:Math.min(17,h*.053)*(1-.84*depth) };
 }
 
-function baseball(c,{x,y,ground,r},time,reduce,shadow=1) {
+const contactTime = .10;
+const arrivalTime = 1.20;
+
+// Start each swing at the last displayed pitch angle, even on an early tap.
+export function seamAngle(phase, elapsed, duration, trigger, kind, reduce) {
+  if (reduce || !Number.isFinite(elapsed)) return 0;
+  if (phase === 'pitch') {
+    if (!Number.isFinite(duration) || duration <= 0) return 0;
+    return elapsed / duration * 18;
+  }
+  if (phase === 'result') {
+    const base = Number.isFinite(trigger) ? trigger * 18 : 0;
+    const e = Math.max(0, Math.min(elapsed, arrivalTime));
+    if (e <= contactTime) return base + 12 * e;
+    return base + 12 * contactTime + (e - contactTime) * (kind === 'hr' ? -24 : -16);
+  }
+  return 0;
+}
+
+function baseball(c,{x,y,ground,r},angle,shadow=1) {
   const gap=Math.max(0,ground-y);
   const penumbra=r+gap*.052;
   if (shadow>0) {
@@ -156,7 +175,7 @@ function baseball(c,{x,y,ground,r},time,reduce,shadow=1) {
   oval(c,x,y,r,r,g);
   c.lineWidth=1; c.strokeStyle='#3c345d'; c.stroke();
   if(r<4) return;
-  c.save(); c.clip(); c.translate(x,y); c.rotate(reduce?0:time*14);
+  c.save(); c.clip(); c.translate(x,y); c.rotate(angle);
   for(const side of [-1,1]) {
     c.beginPath(); c.arc(r*side*1.49,0,r*1.10,0,tau);
     c.strokeStyle='#b62436'; c.lineWidth=Math.max(.9,r*.09); c.stroke();
@@ -169,9 +188,8 @@ function baseball(c,{x,y,ground,r},time,reduce,shadow=1) {
   c.restore();
 }
 
-const contactTime = .10;
 export function swingPoint(t,w,h,kind,dir,trigger) {
-  if (t >= contactTime) return hitPoint((t-contactTime)/1.10,w,h,kind,dir);
+  if (t >= contactTime) return hitPoint((t-contactTime)/(arrivalTime-contactTime),w,h,kind,dir);
   const start = pitchPoint(trigger,w,h);
   const end = hitPoint(0,w,h,kind,dir);
   const a = ease(t/contactTime);
@@ -210,11 +228,12 @@ export function drawAtBat(c,field,w,h,phase,elapsed,duration,kind,dir,reduce,tri
   line(c,'#251e27',length*.076,[0,length*.07],[0,-length*.20]);
   for(let i=0;i<5;i++) line(c,'#72534b',1,[-length*.035,-length*i*.04],[length*.035,-length*(i+.5)*.04]);
   c.restore();
-  if(phase==='pitch' && p>=.23) baseball(c,pitchPoint(p,w,h),elapsed,reduce);
+  const spin = seamAngle(phase,elapsed,duration,trigger,kind,reduce);
+  if(phase==='pitch' && p>=.23) baseball(c,pitchPoint(p,w,h),spin);
   if(phase==='result' && kind!=='miss'){
     const point = swingPoint(elapsed,w,h,kind,dir,trigger);
     // Only grass receives a shadow. Let it fade as a home run reaches the wall.
     const shadow = kind==='hr' ? ease((point.ground/h-.36)/.045) : 1;
-    baseball(c,point,elapsed,reduce,shadow);
+    baseball(c,point,spin,shadow);
   }
 }

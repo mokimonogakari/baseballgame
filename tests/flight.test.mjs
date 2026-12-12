@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pitchPoint, hitPoint, swingPoint } from '../js/diamond.js';
+import { pitchPoint, hitPoint, swingPoint, seamAngle } from '../js/diamond.js';
 import { pathIndexAt } from '../js/fielding.js';
+
+test('seams keep turning across the swing, reverse on contact and stop on arrival', () => {
+  for (const trigger of [.91,1,1.07]) {
+    const spin = (t,kind='hit') => seamAngle('result',t,1.3,trigger,kind,false);
+    const last = seamAngle('pitch',trigger*1.5,1.5,trigger,'hit',false);
+    assert.ok(Math.abs(last-spin(0)) < 1e-9);
+    assert.ok(spin(.09)<spin(.1) && spin(.1)>spin(.11));
+    assert.ok(Math.abs(spin(.1+1e-8)-spin(.1-1e-8)) < 1e-6);
+    assert.ok(spin(.4,'hr') < spin(.4));
+    assert.equal(spin(1.2),spin(1.3));
+    assert.equal(seamAngle('result',.2,1,trigger,'hr',true),0);
+  }
+  assert.ok(Number.isFinite(seamAngle('pitch',.2,0,NaN,'hit',false)));
+});
 
 test('home runs descend into the stands while singles land on the grass', () => {
   for (const [w,h] of [[320,180],[360,380],[1190,435]]) {

@@ -27,7 +27,8 @@ function recordingContext() {
     fillText: (_,x,y) => finite(x,y), strokeText: (_,x,y) => finite(x,y),
     beginPath() {}, closePath() {}, stroke() {}, fill() {},
     moveTo: finite, lineTo: finite, fillRect: finite, arc: finite,
-    translate: finite, scale: finite, rotate: finite,
+    translate: finite, scale: finite,
+    rotate(a) { finite(a); this.rotation = a; },
   };
   return c;
 }
@@ -54,6 +55,15 @@ for (const [w,h] of [[340,460], [420,200]]) {
     const release = draw('pitch',.42), contact = draw('pitch',1.5);
     assert.ok(release.y < contact.y && release.r < contact.r);
     assert.ok(Math.abs(contact.x-w/2)<.01 && Math.abs(contact.y-h*.79)<.01);
+    const incoming = c.rotation;
+    draw('result',0,'hr');
+    assert.equal(c.rotation,incoming);
+    draw('result',.1,'hr');
+    const impact = c.rotation;
+    draw('result',.15,'hr');
+    assert.ok(impact>incoming && c.rotation<impact);
+    draw('result',.15,'hr',true);
+    assert.equal(c.rotation,0,'reduced motion keeps seams still');
     const hit = draw('result',.6,'hit'), homer = draw('result',.6,'hr');
     assert.ok(homer.y < hit.y && hit.y < contact.y);
     assert.ok(hit.x > contact.x && hit.r < contact.r);
