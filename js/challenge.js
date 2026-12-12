@@ -1,5 +1,7 @@
 import { judgeSwing, pitchDuration } from './challenge-model.mjs';
 
+import { stadium, drawAtBat } from './diamond.js';
+
 export function openChallenge({ sound, onClose }) {
   const root = document.createElement('section');
   root.id = 'challenge';
@@ -22,10 +24,13 @@ export function openChallenge({ sound, onClose }) {
   let state = 'intro', paused = false, elapsed = 0, ball = 0, score = 0, combo = 0, hrs = 0;
   let last = 0, raf, result = null, alive = true, best = 0, w = 0, h = 0, pausedMessage = '';
   try { best = Math.max(0, Number(localStorage.getItem('dokidoki.challenge.best')) || 0); } catch {}
+  let field, direction = 1, trigger = 1;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function resize() {
     const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
     w = r.width; h = r.height; cv.width = Math.round(w * d); cv.height = Math.round(h * d);
     c.setTransform(d, 0, 0, d, 0, 0);
+    if (w && h) field = stadium(w,h,d);
   }
   const observer = new ResizeObserver(resize); observer.observe(cv);
   function message(text) { q('.ch-message').textContent = text; }
@@ -38,6 +43,8 @@ export function openChallenge({ sound, onClose }) {
   }
   function finishPitch(offset) {
     if (state !== 'pitch') return;
+    trigger = elapsed / pitchDuration(ball);
+    direction = Math.max(-1, Math.min(1, offset / .23));
     result = judgeSwing(offset, combo); combo = result.combo; score += result.points;
     if (result.kind === 'hr') hrs++;
     if (result.kind === 'hr') sound.say?.('ホームラン！');
@@ -94,29 +101,14 @@ export function openChallenge({ sound, onClose }) {
   };
   function draw() {
     if (!w || !h) return;
-    const sky = c.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#122848'); sky.addColorStop(1, '#539b9a');
-    c.fillStyle = sky; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#e7b970'; c.beginPath(); c.moveTo(w * .5, h * .3); c.lineTo(w, h); c.lineTo(0, h); c.fill();
-    for (let i = 0; i < 24; i++) { c.fillStyle = i % 2 ? '#ffd95d' : '#ffffff'; c.fillRect(i * w / 24, h * .19, 5, 5); }
-    const cy = h * .79;
-    c.strokeStyle = '#ffe166'; c.lineWidth = 5; c.beginPath(); c.ellipse(w / 2, cy, 35, 19, 0, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = '#fff'; c.font = 'bold 14px system-ui'; c.textAlign = 'center'; c.fillText('ここで 打つ！', w / 2, cy + 40);
-    c.fillStyle = '#ef5958'; c.beginPath(); c.arc(w / 2, h * .28, 11, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.fillRect(w / 2 - 9, h * .28 + 12, 18, 22);
-    // A visible bat follows the swing; the field remains clear of controls.
-    c.save(); c.translate(w * .22, h * .85);
-    c.rotate(state === 'result' ? -1.4 + Math.min(1, elapsed * 5) * 1.8 : -.45);
-    c.strokeStyle = '#bb652f'; c.lineWidth = 10; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 15); c.lineTo(0, -48); c.stroke();
-    c.strokeStyle = '#ffe2a3'; c.lineWidth = 16; c.beginPath(); c.moveTo(0, -15); c.lineTo(0, -48); c.stroke(); c.restore();
-    if (state === 'result' && result?.kind === 'hr') {
-      for (let i = 0; i < 22; i++) { c.fillStyle = ['#ffe166','#ff738b','#91efca'][i % 3]; c.fillRect((i * 47 % w), (i * 37 + elapsed * 150) % h, 6, 10); }
+    drawAtBat(c,field,w,h,state,elapsed,pitchDuration(ball),result?.kind,direction,reduceMotion,trigger);
+    if (!reduceMotion && state === 'result' && result?.kind === 'hr') {
+      for (let i = 0; i < 22; i++) {
+        c.fillStyle = ['#ffe166','#ff738b','#91efca'][i % 3];
+        c.fillRect((i * 47 % w), (i * 37 + elapsed * 150) % h, 5, 8);
+      }
     }
-    if (state === 'pitch' || (state === 'result' && result?.kind !== 'miss')) {
-      let x = w / 2, y, radius;
-      if (state === 'pitch') { const p = elapsed / pitchDuration(ball); y = h * .34 + (cy - h * .34) * p * p; radius = 5 + Math.min(1.3, p) * 10; }
-      else { const p = Math.min(1, elapsed / 1.1); x += Math.sin(p * 2) * w * .3; y = cy - p * h; radius = Math.max(3, 15 - p * 12); }
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, radius, 0, 7); c.fill(); c.strokeStyle = '#e45967'; c.lineWidth = 2; c.stroke();
-    }
+    c.textAlign='center';
     if (paused) { c.fillStyle = '#10203999'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 28px system-ui'; c.fillText('ひとやすみ', w / 2, h / 2); }
   }
   function frame(t) {

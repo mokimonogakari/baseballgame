@@ -83,6 +83,18 @@ export function project(x, y, z = 0) {
   return { X: CX + x * KX * s, Y: HORIZON + (HOME_SY - HORIZON) * s - z * KZ * s, s };
 }
 
+// Sample timestamps are rounded and the last step before a bounce can be shorter.
+// Find the actual interval instead of assuming a constant frame duration.
+export function pathIndexAt(path, t) {
+  let lo = 0, hi = path.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if (path[mid].t > t) hi = mid - 1;
+    else lo = mid;
+  }
+  return lo;
+}
+
 /** 縦向き（body.portrait）は守備ビューを小さく縮めて全体を見せるので、選手・ボールを大きめに描く（見た目だけ） */
 function viewZoom() {
   return typeof document !== 'undefined' && document.body?.classList.contains('portrait') ? 1.45 : 1;
@@ -160,7 +172,6 @@ export function createFieldingView(container, opts = {}) {
   // ---------- 打球軌道（転がりを延長） ----------
   const path = buildPath();
   const P0 = path[0].t;
-  const PDT = path.length > 1 ? (path[path.length - 1].t - P0) / (path.length - 1) || 0.05 : 0.05;
   const PEND = path[path.length - 1].t;
   const tdIndex = (() => {
     if (type === 'grounder') return 0;
@@ -227,8 +238,7 @@ export function createFieldingView(container, opts = {}) {
   function ballAt(t) {
     if (t <= P0) return { ...path[0] };
     if (t >= PEND) return { ...path[path.length - 1] };
-    const f = (t - P0) / PDT;
-    const i = Math.min(path.length - 2, Math.floor(f));
+    const i = Math.min(path.length - 2, pathIndexAt(path, t));
     const a = path[i], b = path[i + 1];
     const k = clamp((t - a.t) / Math.max(1e-6, b.t - a.t), 0, 1);
     return { t, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k };
@@ -311,7 +321,7 @@ export function createFieldingView(container, opts = {}) {
   /** 野手 f が今から打球に追いつける最も早い地点 */
   function intercept(f, tNow, reactLeft = 0) {
     const sp = f.speed;
-    const start = Math.max(0, Math.floor((tNow - P0) / PDT));
+    const start = pathIndexAt(path, tNow);
     for (let i = start; i < path.length; i++) {
       const q = path[i];
       if (q.t < tNow) continue;
@@ -665,14 +675,9 @@ ${userControlled && !isHR ? `
       const k = clamp((bobbleUntil - t) / 0.7, 0, 1);
       return { x: holder.x + 0.9 * k, y: holder.y + 0.5 * k, z: 1.6 * Math.sin(Math.PI * k) };
     }
-    const b = ballAt(t);
-    // ゴロは小さく跳ねながら転がる（見た目だけ）
-    if (!reduceMotion && b.z < 0.05 && t < PEND) {
-      const q2 = ballAt(Math.max(P0, t - 0.05));
-      const v = Math.hypot(b.x - q2.x, b.y - q2.y) / 0.05;
-      if (v > 2) b.z += Math.min(0.75, v * 0.028) * Math.abs(Math.sin((Math.PI * t) / 0.3));
-    }
-    return b;
+    // The engine already supplies bounce heights. A second, unrelated sine wave
+    // would make a ground ball jump just as it made contact with the dirt.
+    return ballAt(t);
   }
 
   function render() {
@@ -747,10 +752,10 @@ ${userControlled && !isHR ? `
     const bz = b.z > 0.6 ? 2000 : 100 + Math.round(ps.Y) + 1;
     dom.ball.style.zIndex = String(bz);
     const held2 = holder && !throwInfo;
-    const shK = clamp(1 - b.z / 50, 0.6, 1) * bk;
+    const shK = (1 + Math.min(.85, b.z * .055)) * bk;
     dom.shadow.style.transform = `translate(${ps.X.toFixed(1)}px,${ps.Y.toFixed(1)}px) scale(${shK.toFixed(3)})`;
     dom.shadow.style.zIndex = String(100 + Math.round(ps.Y) - 1);
-    dom.shadow.style.opacity = held2 ? '0' : String(clamp(0.95 - b.z / 80, 0.5, 0.95));
+    dom.shadow.style.opacity = held2 ? '0' : String(0.24 + 0.71 / (1 + b.z * 0.18));
     // 残像（速い打球・送球のみ）
     const trailOn = !reduceMotion && (phase === 'hr' || !held2);
     const posAt = (dt2) => (throwInfo ? throwPos(Math.max(throwInfo.start, t - dt2)) : ballAt(Math.max(P0, t - dt2)));

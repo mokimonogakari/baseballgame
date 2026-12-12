@@ -2197,23 +2197,30 @@ export function createGameScreen(el, ctx) {
     node.style.opacity = '1';
     if (shadow) { shadow.classList.add('pitch'); shadow.style.opacity = '0.8'; }
     if (hitRaf) cancelAnimationFrame(hitRaf);
-    const bounces = type === 'grounder' ? 3 : 1;
+    const grounder = type === 'grounder';
+    const heightScale = ball?.hangTime > 0 ? clamp(ball.hangTime / 3.4, .68, 1.25) : 1;
+    const spin = (ball?.dirDeg < 0 ? -1 : 1) * (grounder ? 1180 : 670);
     const step = () => {
       if (destroyed) return;
       const t = clamp((now() - start) / ms, 0, 1);
       const e = type === 'grounder' ? 1 - Math.pow(1 - t, 1.6) : t;
       const gx = s0.x + (to.x - s0.x) * e;
       const gy = s0.y + (to.y - s0.y) * e;
-      const u = (t * bounces) % 1;
-      const h = arc * (bounces > 1 ? Math.pow(0.55, Math.floor(t * bounces)) : 1) * 4 * u * (1 - u);
+      // Follow the simulated height; a grounder loses energy after each contact.
+      const flight = grounder ? Math.min(ms / 1000, ball?.endTime || 1) : ball?.hangTime;
+      const z = ball?.path?.length && flight > 0 ? engine.ballPositionAt(ball, t * flight).z : null;
+      const peak = Math.max(1, 0.5 + 9.81 * (flight || 0) ** 2 / 8);
+      const h = z == null ? arc * 4 * t * (1 - t) :
+        grounder ? arc * z * (1 - t) : arc * heightScale * Math.max(0, z - (1-t)) / peak;
       const sc = 1 + (endScale - 1) * e;
       node.style.left = `${(gx - BALL_HALF).toFixed(1)}px`;
       node.style.top = `${(gy - h * sc - BALL_HALF).toFixed(1)}px`;
-      node.style.transform = `scale(${sc.toFixed(3)})`;
+      node.style.transform = `scale(${sc.toFixed(3)}) rotate(${(spin * e).toFixed(1)}deg)`;
       if (shadow) {
         shadow.style.left = `${gx.toFixed(1)}px`;
         shadow.style.top = `${gy.toFixed(1)}px`;
-        shadow.style.transform = `scale(${(sc * 1.2).toFixed(3)})`;
+        shadow.style.opacity = String(.22 + .68 / (1 + h / 55));
+        shadow.style.transform = `scale(${(sc * (1 + Math.min(.8, h/155))).toFixed(3)})`;
       }
       if (t < 1) hitRaf = requestAnimationFrame(step);
       else hitRaf = 0;

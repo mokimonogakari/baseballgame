@@ -102,7 +102,7 @@
 .fv-runner{transition:opacity .4s}
 
 /* ---- ボール ---- */
-.fv-ball{width:13px;height:13px;margin:-6.5px 0 0 -6.5px;background:#fff;border:2.5px solid #1C2B4B;border-radius:50%;box-sizing:border-box;will-change:transform}
+.fv-ball{width:13px;height:13px;margin:-6.5px 0 0 -6.5px;background:radial-gradient(circle at 33% 25%,white 18%,#fff7ec 45%,#9eadc5 94%);border:2.5px solid #1C2B4B;border-radius:50%;box-sizing:border-box;will-change:transform}
 .fv-shadow{width:22px;height:9px;margin:-4.5px 0 0 -11px;background:radial-gradient(closest-side,rgba(10,20,40,.6),rgba(10,20,40,.25) 70%,transparent);border-radius:50%}
 .fv-trail{width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:rgba(255,255,255,.85);opacity:0;pointer-events:none}
 .fv-landmark{width:46px;height:18px;margin:-9px 0 0 -23px;border:3px dashed #FFD54A;border-radius:50%;background:rgba(255,213,74,.18);box-sizing:border-box;animation:fv-pulse .6s ease-in-out infinite alternate}
