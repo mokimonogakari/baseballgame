@@ -136,16 +136,21 @@ export function pitchPoint(t,w,h) {
 
 export function hitPoint(t,w,h,kind,dir) {
   const u=clamp(t), depth=u/(.29+.71*u);
-  const ground=h*(.877-.52*depth);
-  const lift=kind==='hr' ? .335 : .17;
-  return { x:w*(.5+dir*.32*depth), y:ground-h*(.087*(1-depth)+lift*4*u*(1-u)),
+  const homer = kind==='hr';
+  // Project the longer flight past the grass. The seats are raised above
+  // the projected ground, so a homer still has height when it reaches them.
+  const ground=h*(.877-(homer ? .57 : .52)*depth);
+  const lift=homer ? depth*(.072+.68*(1-u)) : .17*4*u*(1-u);
+  return { x:w*(.5+dir*.32*depth), y:ground-h*(.087*(1-depth)+lift),
     ground, r:Math.min(17,h*.053)*(1-.84*depth) };
 }
 
-function baseball(c,{x,y,ground,r},time,reduce) {
+function baseball(c,{x,y,ground,r},time,reduce,shadow=1) {
   const gap=Math.max(0,ground-y);
   const penumbra=r+gap*.052;
-  oval(c,x+gap*.08,ground,penumbra,penumbra*.28,'rgba(10,18,39,'+(.50/(1+gap*.022))+')');
+  if (shadow>0) {
+    oval(c,x+gap*.08,ground,penumbra,penumbra*.28,'rgba(10,18,39,'+(.50*shadow/(1+gap*.022))+')');
+  }
   const g=c.createRadialGradient(x-r*.33,y-r*.48,0,x,y,r);
   g.addColorStop(0,'#fff'); g.addColorStop(.6,'#fffaed'); g.addColorStop(1,'#9daabd');
   oval(c,x,y,r,r,g);
@@ -207,6 +212,9 @@ export function drawAtBat(c,field,w,h,phase,elapsed,duration,kind,dir,reduce,tri
   c.restore();
   if(phase==='pitch' && p>=.23) baseball(c,pitchPoint(p,w,h),elapsed,reduce);
   if(phase==='result' && kind!=='miss'){
-    baseball(c,swingPoint(elapsed,w,h,kind,dir,trigger),elapsed,reduce);
+    const point = swingPoint(elapsed,w,h,kind,dir,trigger);
+    // Only grass receives a shadow. Let it fade as a home run reaches the wall.
+    const shadow = kind==='hr' ? ease((point.ground/h-.36)/.045) : 1;
+    baseball(c,point,elapsed,reduce,shadow);
   }
 }
