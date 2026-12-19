@@ -7,7 +7,7 @@
  * - 他オリジン（Google Fonts など）には手を出さない。
  * - 公開物を大きく変えたら CACHE_VERSION を上げる（古いキャッシュは activate で削除）。
  */
-const CACHE_VERSION = 'v11-shiba-clutch';
+const CACHE_VERSION = 'v12-batter-transition';
 const CACHE = `dokidoki-${CACHE_VERSION}`;
 
 const SHELL = [

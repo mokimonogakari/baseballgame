@@ -509,6 +509,7 @@ export function createGameScreen(el, ctx) {
 
   const rng = Math.random;
   let state = null;
+  let resultPlate = null; // 結果の表示中だけ、打者と打順は投球前のものを保つ
   let userTeam = null;
   let cpuTeam = null;
   let phase = 'idle'; // idle | ready | menu | pitching | inplay | fielding | resolve | change | over
@@ -1091,13 +1092,14 @@ export function createGameScreen(el, ctx) {
       }
     }
 
-    // batter panel
-    const bSide = battingSide();
-    const batter0 = engine.getBatter(state);
+    // 得点・塁は更新済みでも、リアクションはこの打席の選手にだけ付ける。
+    const plate = resultPlate ?? state;
+    const bSide = battingSide(plate);
+    const batter0 = engine.getBatter(plate);
     const batter = batter0 ? shownStats(batter0) : batter0;
     if (batter) {
-      const view = engine.lineupView(state, bSide).find((l) => l.id === batter.id);
-      const order = view ? view.slot + 1 : ((state.batterIndex?.[bSide] ?? 0) % 9) + 1;
+      const view = engine.lineupView(plate, bSide).find((l) => l.id === batter.id);
+      const order = view ? view.slot + 1 : ((plate.batterIndex?.[bSide] ?? 0) % 9) + 1;
       const pos = view?.pos || batter.pos || '';
       dom.bName.textContent = batter.name;
       dom.bMeta.innerHTML = `<b>${order}番</b>・${esc(POS_NAMES[pos] || pos)}`;
@@ -1486,7 +1488,8 @@ export function createGameScreen(el, ctx) {
   }
   function resetBatterMotion() {
     cancelLoad();
-    dom.batterWrap?.classList.remove('run-out');
+    dom.batterWrap.hidden = false;
+    dom.batterWrap.classList.remove('run-out');
     dom.batterChibi?.classList.remove('drop-bat');
   }
 
@@ -1538,6 +1541,7 @@ export function createGameScreen(el, ctx) {
   function enterReady() {
     if (destroyed) return;
     phase = 'ready';
+    resultPlate = null;
     flight = null;
     resetBall();
     const list = userPitches();
@@ -2499,6 +2503,9 @@ export function createGameScreen(el, ctx) {
     if (destroyed) return;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     phase = 'resolve';
+    resultPlate = prev;
+    // 守備画面で走った打者を本塁に戻さない。簡易表示の走塁はそのまま完走させる。
+    if (opts.fromField && !dom.batterWrap.classList.contains('run-out')) dom.batterWrap.hidden = true;
     const event = res?.event || { kind: 'ball', text: '' };
     const batterBefore = engine.getBatter(prev);
     const wasUserBatting = opts.wasUserBatting ?? (battingSide(prev) === (prev.userSide || 'away'));
@@ -2694,6 +2701,7 @@ export function createGameScreen(el, ctx) {
     const batting = battingSide();
     if (batting !== lastBatting) {
       lastBatting = batting;
+      resultPlate = null;
       phase = 'change';
       render();
       // イニング別スコアボード（約 1.6 秒、スキップ可）。ナイターの切り替えもこの帯の裏で
@@ -2781,7 +2789,7 @@ export function createGameScreen(el, ctx) {
   }
 
   // ---------- 打席結果のあとのリアクション（打者・投手）。結果スタンプと並行、RESULT_MS 内 ----------
-  const BX_CLASSES = ['rx-kswing', 'rx-look', 'rx-pump', 'rx-arms', 'rx-hbp'];
+  const BX_CLASSES = ['rx-kswing', 'rx-look', 'rx-arms', 'rx-hbp'];
   const PX_CLASSES = ['rx-fist', 'rx-sky', 'rx-slump', 'rx-bow', 'rx-cap', 'face-happy', 'face-sad'];
   function clearReactions() {
     reactIds.forEach(cancel);
@@ -2824,21 +2832,10 @@ export function createGameScreen(el, ctx) {
     if (face) p.classList.add(face);
     if (mark) rxMark(dom.pMark, mark, markKind || 'info');
   }
-  /** 安打: バットを置いて走り出し、走りながら拳を突き上げる（alreadyRunning = 試合画面の打球でもう走り出している） */
-  function batterPumpRun(alreadyRunning) {
-    const n = dom.batterChibi, w = dom.batterWrap;
-    if (!n || !w) return;
-    n.classList.add('rx-pump');
-    rxMark(dom.bMark, '！', 'good');
-    if (reduceMotion()) return;
-    if (!alreadyRunning) { restartAnim(n, 'drop-bat'); restartAnim(w, 'run-out'); }
-    const up = (t, y) => pose(t, { G: [72, y], phi: 160, eps: 50, r: 0.7, fe: -1 });
-    batterReactPose([pose(0, {}), up(140, 36), up(280, -2), up(420, 30), up(560, -4)], false);
-  }
   /**
    * 結果ごとのリアクション表（docs/research/PAWAPURO-PRESENTATION.md P1-2）
    * 空振り三振: 打者はよろけてうなだれる・投手は拳 / 見逃し三振: 打者は球審を振り返る・投手は拳
-   * 安打: 打者は走りながら拳を突き上げる・投手は帽子に手をやってうつむく / 本塁打: homeRunFx（バット投げ → 両手を上げる、投手は打球を見上げる）
+   * 安打: 走塁は打球処理中に表示済み。投手は帽子に手をやってうつむく / 本塁打: homeRunFx（バット投げ → 両手を上げる、投手は打球を見上げる）
    * 四球: 打者はバットを置いて一塁へ・投手は天を仰ぐ / 死球: 打者は痛がって一塁へ・投手は帽子を取って頭を下げる
    */
   function reactTo(event, opts = {}) {
@@ -2866,9 +2863,6 @@ export function createGameScreen(el, ctx) {
     }
     if (k === 'hit' || (k === 'hr' && opts.fromField)) {
       pitcherReact(k === 'hr' ? 'rx-slump' : 'rx-cap', k === 'hr' ? '…' : '', 'sad', 'face-sad');
-      // 自動守備（試合画面で打球を見せた）ならもう走り出している → 拳だけ
-      const running = !!dom.batterWrap?.classList.contains('run-out');
-      reactLater(() => batterPumpRun(running), REACT_DELAY_MS);
       return;
     }
     if (k === 'walk' || k === 'ibb') {
