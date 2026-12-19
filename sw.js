@@ -7,10 +7,12 @@
  * - 他オリジン（Google Fonts など）には手を出さない。
  * - 公開物を大きく変えたら CACHE_VERSION を上げる（古いキャッシュは activate で削除）。
  */
-const CACHE_VERSION = 'v10-seam-spin';
+const CACHE_VERSION = 'v11-shiba-clutch';
 const CACHE = `dokidoki-${CACHE_VERSION}`;
 
 const SHELL = [
+  'assets/matchday.webp', 'js/battery.js', 'js/boxscore.js', 'js/chart.js', 'js/clutch.js', 'js/commentary.js',
+  'css/players.css', 'css/boxscore.css', 'css/chart.css', 'css/matchday.css',
   'js/challenge.js', 'js/diamond.js', 'js/challenge-model.mjs', 'css/challenge.css',
   './',
   'index.html',
@@ -40,7 +42,7 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-const isShell = (url, req) => req.mode === 'navigate' || /\.(?:html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/');
+const isShell = (url, req) => req.mode === 'navigate' || /\.(?:html|mjs|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/');
 
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);

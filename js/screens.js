@@ -1,4 +1,5 @@
 import { rank, RANK_COLORS, SKILLS } from './data.js';
+import { bindBoxScore, playHistory } from './boxscore.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -155,12 +156,32 @@ function cardHTML(p, team) {
 }
 
 /* ---------------- Result ---------------- */
+function sceneResult(state, box) {
+  const scene = state.scenario;
+  const plays = playHistory(state, box);
+  const last = plays.at(-1);
+  const players = [...state.teams.home.players, ...state.teams.away.players];
+  const name = id => esc(players.find(p => p.id === id)?.name);
+  const runner = last?.e.steal?.kind === 'caught_stealing' ? last.e.steal.runnerId : null;
+  return `<div class="mvp"><div>
+    <div class="tag">９回裏チャレンジ</div>
+    <div class="nm">${esc(scene.title)}</div>
+    <div class="st">${esc(scene.situation)}から開始</div>
+  </div></div>
+  <div class="pitchers bk-last">
+    <div class="tag">最後のプレー</div>
+    ${last ? `<div class="nm">${last.e.inning}回${last.e.half === 'top' ? '表' : '裏'}　${last.label}</div>
+    <div class="st">${runner ? '走者 ' + name(runner) : name(last.e.batter) + '　対　' + name(last.e.pitcher)}</div>` : ''}
+  </div>`;
+}
+
 export function renderResult(el, ctx, box, state) {
   const away = state.teams.away, home = state.teams.home;
   const ra = box.R[0], rh = box.R[1];
   const headline = ra === rh ? '引き分け' : `${(ra > rh ? away : home).name}の勝利！`;
-  const n = Math.max(9, box.innings[0].length, box.innings[1].length);
-  const cols = Array.from({ length: n }, (_, i) => i);
+  const start = state.scenario ? 8 : 0;
+  const n = Math.max(state.innings, box.innings[0].length, box.innings[1].length) - start;
+  const cols = Array.from({ length: n }, (_, i) => i + start);
   const cell = (side, i) => {
     const v = box.innings[side][i];
     if (v === undefined || v === null) return side === 1 && box.innings[0][i] !== undefined ? 'X' : '';
@@ -179,9 +200,11 @@ export function renderResult(el, ctx, box, state) {
   }
   const pn = (p) => (p ? esc(p.name) : '-');
   const pr = box.pitchers || {};
+  const won = state.userSide === 'home' ? rh > ra : ra > rh;
+  const kicker = state.scenario ? (won ? '★ チャレンジクリア！' : '９回裏チャレンジ') : 'GAME SET';
 
-  el.innerHTML = `<div class="result" style="position:absolute;inset:0">
-    <div class="result-kicker">GAME SET</div>
+  el.innerHTML = `<div class="result" data-scroll style="position:absolute;inset:0">
+    <div class="result-kicker">${kicker}</div>
     <h1>${esc(headline)}</h1>
     <div class="score-row">
       <span class="tb" style="background:${esc(away.color)}">${esc(away.short)}</span>
@@ -192,14 +215,15 @@ export function renderResult(el, ctx, box, state) {
       <div class="ls-row head"><span></span>${cols.map((i) => `<span>${i + 1}</span>`).join('')}<span>R</span><span>H</span><span>E</span></div>
       ${line(away, 0)}${line(home, 1)}
     </div>
-    ${mvpHTML}
+    ${state.scenario ? sceneResult(state, box) : `${mvpHTML}
     <div class="pitchers">
       <div class="prow"><span class="badge w">勝</span>${pn(pr.win)}</div>
       <div class="prow"><span class="badge l">敗</span>${pn(pr.lose)}</div>
       <div class="prow"><span class="badge s">S</span>${pn(pr.save)}</div>
-    </div>
+    </div>`}
     <div class="result-btns">
-      <button class="btn" data-act="again">もう一度あそぶ</button>
+      <button class="btn" data-act="again">${state.scenario ? 'もう一度挑戦' : 'もう一度あそぶ'}</button>
+      <button class="btn" data-act="book">試合記録を見る</button>
       <button class="btn white" data-act="team">チームを見る</button>
       <button class="btn dark" data-act="title">タイトルへ</button>
     </div>
@@ -207,6 +231,7 @@ export function renderResult(el, ctx, box, state) {
   el.querySelector('[data-act="again"]').onclick = () => ctx.go('game');
   el.querySelector('[data-act="team"]').onclick = () => ctx.go('team');
   el.querySelector('[data-act="title"]').onclick = () => ctx.go('title');
+  bindBoxScore(el, state, box);
 }
 
 /* ---------------- Settings ---------------- */

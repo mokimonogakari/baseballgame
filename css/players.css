@@ -1,0 +1,298 @@
+/* 選手の仕上げ。骨格・関節・アニメーションは style.css と game.js が担当。 */
+.chibi {
+  --rim: #112443;
+  --skin: radial-gradient(ellipse at 36% 25%, #ffe3a0, #ffa333 62%, #cf6524);
+  --shell:
+    radial-gradient(ellipse at 32% 15%, #fff6, transparent 42%),
+    radial-gradient(ellipse at 46% 24%, transparent 42%, #140e4440 77%, #0c173c79),
+    var(--team);
+  --piping: linear-gradient(90deg, var(--team) 5%, transparent 5% 95%, var(--team) 95%);
+  --jersey:
+    radial-gradient(ellipse at 50% 0%, #1932624d, transparent 44%),
+    linear-gradient(110deg, #ebf5ff, #fff 33% 55%, #e6eeff 75%, #a5b9df);
+}
+
+/* 接地影は足上げ中も地面に残す。 */
+:is(.hero, .sn-champ-hero) > .chibi::before,
+.chibi-pitcher::before,
+.chibi-batter::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: auto 4% -.5em;
+  height: 1.5em;
+  background: radial-gradient(ellipse closest-side, #10123880, #1417374d 58%, transparent);
+}
+
+/* 正面。帽子とつばは別パーツで、投手の脱帽にも対応。 */
+.chibi-head {
+  border-color: var(--rim);
+  background:
+    radial-gradient(ellipse 30% 21% at 50% 86%, #fff9e7 94%, transparent 100%),
+    radial-gradient(ellipse 51% 32% at 5% 100%, #ffefcc 94%, transparent 100%),
+    radial-gradient(ellipse 51% 32% at 95% 100%, #ffefcc 94%, transparent 100%),
+    radial-gradient(ellipse at 44% 62%, #ffbb52 5%, #ffa635 52%, #d76420 85%);
+  box-shadow: inset -.16em -.28em .08em #db664346, inset .12em 0 0 #fff6, 0 .18em .12em #151a3c44;
+}
+/* 帽子からぴょこんとのぞく三角耳。背中側は毛色でおそろいに。 */
+.chibi-head::before, .chibi-head::after,
+.bt-head::before, .bt-skull::after {
+  content: "";
+  position: absolute;
+  top: -1.12em;
+  width: 1.92em;
+  height: 2.14em;
+  background: radial-gradient(ellipse at 48% 44%, #ffb399 25%, #fa895e 43%, transparent 46%), var(--skin);
+  border: .21em solid var(--rim);
+  border-radius: 18% 85% 49% 86%;
+  box-sizing: border-box;
+}
+.chibi-head::before, .bt-head::before { left: -.48em; rotate: 8deg; }
+.chibi-head::after, .bt-skull::after { right: -.48em; rotate: -8deg; scale: -1 1; }
+.bt-head::before, .bt-skull::after { background: var(--skin); top: -1.27em; }
+.bt-skull::after { top: -1.52em; }
+.chibi-mouth::before {
+  content: "";
+  position: absolute;
+  width: .62em;
+  height: .39em;
+  top: -.47em;
+  left: 50%;
+  translate: -50%;
+  border-radius: 52% 52% 76% 76%;
+  background: radial-gradient(ellipse at 33% 23%, #fff 5%, #323044 24%, #1e1320 80%);
+}
+.chibi-eye::before {
+  content: "";
+  position: absolute;
+  top: -.38em;
+  left: 14%;
+  width: 72%;
+  height: .24em;
+  background: #fff5df;
+  border-radius: 50%;
+}
+.chibi-cap,
+.bt-helmet {
+  border-color: var(--rim);
+  background: var(--shell);
+  box-shadow: inset 0 .15em .05em #fffb, inset -.3em -.36em .08em #12183930, 0 .15em .1em #25093445;
+}
+.chibi-cap {
+  border-radius: 55% 55% 18% 18% / 95% 95% 17% 17%;
+  background:
+    radial-gradient(ellipse 12% 5% at 29% 29%, #fffc, transparent),
+    radial-gradient(ellipse 28% 90% at 50% 87%, transparent 94%, #15244945 96%, transparent 100%),
+    var(--shell);
+}
+.chibi-cap::before,
+.chibi-cap::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 1.35em;
+  height: 1.25em;
+  background: var(--rim);
+  clip-path: polygon(50% 0, 66% 33%, 100% 37%, 76% 62%, 80% 100%, 50% 82%, 18% 100%, 25% 62%, 0 37%, 34% 33%);
+}
+.chibi-cap::after {
+  scale: .76;
+  background: linear-gradient(150deg, #fff 44%, #ffe788 46%, #ffaa27);
+}
+.chibi-cap-button {
+  z-index: 4;
+  background: linear-gradient(130deg, #fff 25%, #d2e5fa 60%, #7898c8);
+}
+.chibi-head > .chibi-cap-button { top: -1.39em; }
+.chibi-brim {
+  z-index: 4;
+  top: 1.29em;
+  bottom: auto;
+  left: -.1em;
+  right: -.25em;
+  border-radius: 48% 48% 30% 30% / 68% 68% 42% 42%;
+  background: linear-gradient(#fff7, transparent 38%, #11194064 90%), var(--team);
+  box-shadow: 0 .18em .07em #96383c42;
+  filter: none;
+}
+.chibi-pitcher.rx-bow .chibi-brim { translate: -.45em -1em; rotate: -24deg; }
+.chibi-pitcher.rx-sky .chibi-brim { translate: 0 -.38em; }
+.chibi:not(.face-happy) .chibi-eye {
+  background: radial-gradient(ellipse at 57% 80%, #3581b5, #18274a 30%, #0d102d 64%);
+  box-shadow: 0 .06em .02em #fff, 0 0 0 .055em #201733;
+}
+.chibi-shine { box-shadow: .26em .45em 0 -.06em #defaff; }
+.chibi-cheek {
+  background: radial-gradient(ellipse, #ff7e89, #ff9a96 57%, #ff936100 72%);
+  box-shadow: 0 0 .18em #ff786975;
+}
+.chibi-cheek::after {
+  content: "";
+  position: absolute;
+  top: 26%;
+  left: 22%;
+  width: .2em;
+  height: .1em;
+  border-radius: 50%;
+  background: #ffddc8;
+}
+.chibi:not(.face-sad) .chibi-mouth {
+  background: radial-gradient(ellipse at 52% 108%, #fc777a 42%, #431935 45%);
+}
+
+/* ユニフォームとスパイク */
+.chibi-body,
+.bt-torso {
+  border-color: var(--rim);
+  background:
+    var(--piping),
+    repeating-linear-gradient(90deg, transparent 0 .43em, #6588b226 .43em .48em),
+    var(--jersey);
+  box-shadow: inset -.22em -.24em .09em #19376e26, inset .12em .12em .1em #fff, 0 .12em .05em #0a133638;
+}
+.chibi-body {
+  background:
+    radial-gradient(ellipse 31% 25% at 50% 0, var(--rim) 78%, var(--team) 82% 98%, transparent 100%),
+    linear-gradient(transparent 0 90%, var(--rim) 90%),
+    var(--piping),
+    repeating-linear-gradient(90deg, transparent 0 .4em, #6588b229 .4em .46em),
+    var(--jersey);
+  -webkit-text-stroke: .055em var(--rim);
+  text-shadow: .055em .08em 0 #10244a3d;
+}
+.bt-num { text-shadow: 1px 2px 0 #16284a4d; }
+.bt-belt {
+  background: linear-gradient(90deg, transparent 15%, #bacdea 15% 21%, transparent 21% 79%, #bacdea 79% 85%, transparent 85%),
+    linear-gradient(#0a1531 20%, #38456b 38%, #152045);
+}
+.bt-leg,
+.chibi-legs > i {
+  background:
+    linear-gradient(90deg, #11235225, #fff6 28%, transparent 55%, #12234359),
+    linear-gradient(#eef5ff 50%, var(--team) 50% 65%, #fff 65% 73%, var(--team) 73%);
+}
+.chibi-legs > i {
+  position: relative;
+  border: .14em solid var(--rim);
+}
+.chibi-legs > i::after {
+  content: "";
+  position: absolute;
+  inset: auto -.31em -.2em;
+  height: .6em;
+  border: .1em solid var(--rim);
+  border-radius: 60% 60% 26% 26%;
+}
+.chibi-legs > i::after,
+.bt-shoe {
+  background: radial-gradient(ellipse at 38% 19%, #8ea3c9, #2c416d 25%, #111a32 70%);
+  box-shadow: inset 0 -.12em 0 #070d1d;
+}
+
+/* 投手のボールと革のグラブ */
+.pt-arm,
+.chibi-arm,
+.bt-arm {
+  background:
+    linear-gradient(90deg, #22395a33, #fff5 28%, transparent 54%, #1320495c),
+    linear-gradient(#fff 0 31%, var(--team) 31% 39%, #fff 39% 45%, var(--team) 45%);
+}
+.pt-ball {
+  background: radial-gradient(circle at 0 50%, #fff 30%, #ee5947 34% 42%, transparent 45%),
+    radial-gradient(circle at 32% 22%, white 26%, #c9d7f4 80%);
+}
+.pt-mitt,
+.hero .chibi-arm::after {
+  background:
+    radial-gradient(ellipse at 48% 94%, #773414 22%, transparent 49%),
+    repeating-linear-gradient(108deg, #f2a04a 0 7%, #c46024 12% 22%, #723118 25% 31%);
+  box-shadow: inset .11em .1em .05em #ffdd91, inset -.1em -.2em 0 #6127097d;
+}
+.hero .chibi-arm::after {
+  content: "";
+  position: absolute;
+  left: -.64em;
+  bottom: -.7em;
+  width: 1.7em;
+  height: 1.4em;
+  border: .16em solid var(--rim);
+  border-radius: 55% 55% 45% 46%;
+}
+.hero .chibi::after {
+  content: "";
+  position: absolute;
+  left: .42em;
+  top: 6.35em;
+  width: 1.12em;
+  height: 2.8em;
+  rotate: 18deg;
+  border: .15em solid var(--rim);
+  border-radius: 1em;
+  background: linear-gradient(#fff 28%, var(--team) 28% 60%, transparent 60%), var(--skin);
+}
+
+/* 打者の後頭部。通気孔、耳当て、反射光をシェルの座標系で描く。 */
+.bt-helmet::before {
+  content: "";
+  position: absolute;
+  inset: 1px 24px 8px;
+  border-inline: 2px solid #10133338;
+  border-radius: 50% 50% 18% 18%;
+}
+.bt-helmet::after {
+  content: "";
+  position: absolute;
+  left: 37px;
+  bottom: 7px;
+  width: 19px;
+  height: 6px;
+  border-radius: 4px;
+  background: #f1f8ff;
+  box-shadow: inset 0 -2px #aac2e8, 0 1px 2px #07123866;
+}
+.bt-logo {
+  background: linear-gradient(#fff, #fff4);
+  box-shadow: 19px 1px 0 -3px #fff9;
+}
+.bt-flap {
+  background: radial-gradient(circle at 48% 48%, #121d3d 19%, #fff5 22% 27%, transparent 31%), var(--shell);
+  box-shadow: inset 2px 2px 1px #fff6, 2px 2px 2px #2414306b;
+}
+.bt-skull { background: radial-gradient(ellipse at 28% 62%, #ffbf5a, #f18a27 56%, #bc4c22 85%); }
+.bt-hair {
+  background: linear-gradient(#ffbd50, #ef862a);
+  clip-path: polygon(0 0, 100% 0, 92% 73%, 75% 51%, 62% 94%, 51% 63%, 37% 100%, 23% 61%, 13% 86%);
+}
+.bt-ear,
+.bt-fore,
+.bt-hand,
+.bt-neck { background: var(--skin); }
+.bt-rig .bt-ear { display: none; }
+.bt-torso::after {
+  content: "";
+  position: absolute;
+  left: -12px;
+  bottom: -14px;
+  width: 26px;
+  height: 23px;
+  border-radius: 58% 52% 46% 60%;
+  border: 3px solid var(--rim);
+  rotate: -23deg;
+  background: radial-gradient(ellipse at 44% 61%, #b34b19 12%, #fff1c6 17% 32%, transparent 37%), var(--skin);
+  box-shadow: inset 1px -3px 0 #aa40112e;
+}
+.bt-hand { box-shadow: inset 0 -2px 1px #c0653e80; }
+.bt-handle { background: linear-gradient(#95613b, #fff0ac 35%, #d39956); }
+.bt-barrel {
+  background: linear-gradient(90deg, transparent 0 21%, #422140 21% 25%, #fff8c1 25% 27%, #422140 27% 31%, transparent 31%),
+    linear-gradient(#c27533, #ffdf8c 23%, #fff0bf 32%, #e5a454 54%, #994823 92%);
+  box-shadow: inset -3px 0 #7b381870;
+}
+
+/* 球審のマスク越しの表情も同じ光源で描く。 */
+.ump-head, .ump-fist, .ump-finger { background: radial-gradient(circle at 40% 40%, #ffdda3, #ffab42); }
+.ump-eye { background: radial-gradient(circle at 32% 27%, #fff 15%, var(--navy) 20%); }
+.ump-cap, .ump-arm, .ump-fore, .ump-pad { background: radial-gradient(ellipse at 33% 20%, #526b98, #162440 86%); }

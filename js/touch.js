@@ -77,8 +77,10 @@ export function initTouch({ stage, wrap, getGame, getCurrent, getScale }) {
     <button type="button" class="tu-round tu-x" data-key="x" aria-label="X"><b data-tu="xb">X</b><small data-tu="x">強振</small></button>
     <button type="button" class="tu-round tu-z" data-key="z" aria-label="Z"><b data-tu="zb">Z</b><small data-tu="z">ミート</small></button>
   </div>
+  <div class="tu-read"><span></span></div>
   <div class="tu-top">
-    <button type="button" class="tu-pill tu-subs" data-act="subs">さいはい</button>
+    <button type="button" class="tu-pill tu-chart" data-act="chart">配球</button>
+    <button type="button" class="tu-pill tu-subs" data-act="subs">采配</button>
     <button type="button" class="tu-pill tu-menu" data-act="menu">メニュー</button>
   </div>
   <div class="tu-bases" aria-label="タップで送球">
@@ -280,6 +282,9 @@ export function initTouch({ stage, wrap, getGame, getCurrent, getScale }) {
     set('mini', !!mini && mini.style.display !== 'none', (v) => tu.mini.classList.toggle('is-off', !v));
     const steal = root.querySelector('[data-ref="steal-btn"]');
     set('steal', !!steal?.classList.contains('is-disabled'), (v) => tu.steal.classList.toggle('is-disabled', v));
+    set('read', root.querySelector('.pitch-read')?.textContent || '', v => q('.tu-read span').textContent = v);
+    const chart = root.querySelector('[data-ref="chart"]');
+    set('chart', chart?.dataset.status || '配球', v => q('.tu-chart').textContent = v);
     const subs = root.querySelector('[data-ref="subs"]');
     set('subs', !!subs?.classList.contains('is-disabled'), (v) => tu.subs.classList.toggle('is-disabled', v));
   };

@@ -1,13 +1,7 @@
-import { chibiHTML } from './screens.js';
-import { stadiumSVG } from './stadium.js';
 import { seasonSummary } from './season-model.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SEEN_KEY = 'dokidoki.guideSeen';
-
 const isTouch = () => document.body.classList.contains('touch');
-function guideSeen() { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch (e) { return true; } }
-function markSeen() { try { localStorage.setItem(SEEN_KEY, '1'); } catch (e) { /* ignore */ } }
 
 /** 設定から「いまのルール」チップ用の文言を作る */
 export function modeChips(s = {}) {
@@ -51,9 +45,8 @@ export function closeGuide() {
   try { document.activeElement?.blur?.(); } catch (e) { /* ignore */ }
 }
 
-export function openGuide(host, { first = false } = {}) {
+export function openGuide(host, { first = false, start } = {}) {
   closeGuide();
-  markSeen();
   let kind = isTouch() ? 'touch' : 'key';
   const ov = document.createElement('div');
   ov.className = 'guide-ov';
@@ -70,10 +63,14 @@ export function openGuide(host, { first = false } = {}) {
         </div></div>
       <div class="gd-steps">${stepsFor(kind).map((s) => `<div class="gd-step"><div class="gd-num">${s.n}</div><div class="gd-ill">${s.i}</div><h3>${esc(s.t)}</h3><p>${esc(s.d)}</p></div>`).join('')}</div>
       <button type="button" class="gd-close" data-act="close">${first ? 'わかった！ はじめよう ▶' : 'とじる'}</button>
-      <p class="gd-note">タイトルの「あそびかた」でいつでも見られるよ（Enter / Esc でとじる）</p>
+      <p class="gd-note">投球中に「配球」（P）で予約。次の１球を予想して、当たると打ちやすくなるよ！</p>
     </div>`;
     ov.querySelectorAll('.gd-tab').forEach((b) => (b.onclick = () => { kind = b.dataset.kind; draw(); ov.querySelector(`.gd-tab.on`)?.focus(); }));
-    ov.querySelector('[data-act="close"]').onclick = closeGuide;
+    ov.querySelector('[data-act="close"]').onclick = () => {
+      try { localStorage.setItem('dokidoki.guideSeen', '1'); } catch {}
+      closeGuide();
+      start?.();
+    };
   };
   draw();
   ov.addEventListener('click', (e) => { if (e.target === ov) closeGuide(); });
@@ -87,54 +84,48 @@ export function openGuide(host, { first = false } = {}) {
 function pennantButton() {
   let sum = null;
   try { sum = seasonSummary(); } catch (e) { sum = null; }
-  if (!sum) return '<button type="button" class="tt-pennant" data-act="season"><b>ペナント</b><small>シーズンを戦う</small></button>';
+  if (!sum) return '<button type="button" class="md-season" data-act="season"><b>ペナント</b><small>シーズンを戦う</small></button>';
   const rec = `${sum.w}勝${sum.l}敗${sum.t ? `${sum.t}分` : ''}`;
-  return `<button type="button" class="tt-pennant cont" data-act="season" aria-label="ペナント つづきから ${esc(sum.team.name)} ${rec}">
+  return `<button type="button" class="md-season cont" data-act="season" aria-label="ペナント つづきから ${esc(sum.team.name)} ${rec}">
     <b>ペナント</b><small>${sum.done ? 'シーズン終了' : `つづき ${sum.played}/${sum.length}`}</small><small class="rec"><span class="mchip-s" style="--c:${esc(sum.team.color)}">${esc(sum.team.short)}</span>${rec}</small></button>`;
 }
 export function renderTitle(el, ctx) {
   openOverlay = null;
   const { user, opp } = ctx.matchup();
   const chip = (t) => `<span class="mchip" style="--c:${esc(t.color)}">${esc(t.short)}</span>`;
-  const chips = modeChips(ctx.settings).map(([a, b]) => `<span class="rule-chip">${b ? `${esc(a)}<b>${esc(b)}</b>` : `<b>${esc(a)}</b>`}</span>`).join('');
-  el.innerHTML = `<div class="title" style="position:absolute;inset:0">${stadiumSVG()}
-    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
-    <div class="stand"></div><div class="stand-line"></div>
-    <div class="grass"></div><div class="grass-stripe s1"></div><div class="grass-stripe s2"></div>
-    <div class="dirt"></div>
-    <div class="logo">
-      <div class="logo-kicker">ぼくらの熱闘 野球ゲーム</div>
-      <h1>ドキドキ<span class="logo-accent">ベースボール</span></h1>
-    </div>
-    <div class="tt-col">
-      <button type="button" class="tt-match" data-act="team" aria-label="タップでチーム変更（${esc(user.name)} 対 ${esc(opp ? opp.name : '')}）">
-        <span class="tt-side">${chip(user)}<span class="tt-who"><small>あなた</small><span class="tt-name">${esc(user.name)}</span></span></span>
-        <span class="tt-vsbox"><span class="tt-vs">VS</span><small>チーム変更</small></span>
-        <span class="tt-side">${opp ? chip(opp) : ''}<span class="tt-who"><small>あいて</small><span class="tt-name">${esc(opp ? opp.name : '')}</span></span></span>
+  const innings = ctx.settings.innings;
+  el.innerHTML = `<div class="matchday">
+    <div class="md-logo"><h1><span>ドキドキ</span><b>ベースボール</b></h1></div>
+    <div class="md-controls">
+      <button class="md-teams" data-act="team">
+        ${chip(user)}<b>${esc(user.name)}</b><i>VS</i>${chip(opp)}<b>${esc(opp.name)}</b><span>変更 ›</span>
       </button>
-      <div class="tt-rules" aria-label="いまのルール">${chips}</div>
-      <div class="tt-playrow">
-        <button type="button" class="tt-play" data-act="game"><span>試合をはじめる</span><i>▶</i></button>
+      <button class="md-play" data-act="game"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="white" stroke="#633822" stroke-width="3"/><path d="M11 7q20 16 0 34M37 7Q17 23 37 41" stroke="#ff5448" fill="none" stroke-width="4" stroke-dasharray="2 2"/></svg>試合をはじめる<small>${innings}回制</small><i>▶</i></button>
+      <div class="md-options">
         ${pennantButton()}
+        <button data-act="clutch"><b>９回裏チャレンジ</b><small>勝負の３場面</small></button>
+        <button data-act="challenge"><b>10球チャレンジ</b><small>打撃でスコア勝負</small></button>
+        <button data-act="teamedit"><b>チームを作る</b><small>オリジナル選手</small></button>
       </div>
-      <div class="tt-grid">
-        <button type="button" class="tt-sub" data-act="challenge"><b>⚾ 10球チャレンジ</b><small>すぐ遊べる打撃ゲーム</small></button>
-        <button type="button" class="tt-sub" data-act="team"><b>チーム・選手</b><small>能力を見る</small></button>
-        <button type="button" class="tt-sub" data-act="teamedit"><b>オリジナルチーム</b><small>自分のチームを作る</small></button>
-        <button type="button" class="tt-sub" data-act="settings"><b>せってい</b><small>操作・難しさ・音</small></button>
+      <div class="md-tools">
+        <button data-act="team">選手名鑑</button>
+        <button data-act="guide">あそびかた</button>
+        <button data-act="settings">設定</button>
       </div>
     </div>
-    <div class="hero">${chibiHTML(user.color, user.number ?? 1, 1.4)}</div>
-    <button type="button" class="tt-help" data-act="guide"><b>？ あそびかた</b><small>3ステップでわかる</small></button>
-    <div class="footer"><span>GitHub Pages で配信 ・ 球審ボイス VOICEVOX:青山龍星</span><span>v0.4</span></div>
+    <div class="md-credit">球審ボイス　VOICEVOX:青山龍星</div>
   </div>`;
-  const on = (act, fn) => el.querySelectorAll(`[data-act="${act}"]`).forEach((b) => (b.onclick = fn));
-  on('game', () => ctx.go('pregame'));
-  on('season', () => ctx.go('season'));
-  on('challenge', () => ctx.openChallenge());
-  on('team', () => ctx.go('team'));
-  on('teamedit', () => ctx.go('teamedit'));
-  on('settings', () => ctx.go('settings'));
-  on('guide', () => openGuide(el));
-  if (!guideSeen()) openGuide(el, { first: true });
+  el.querySelectorAll('[data-act]').forEach(button => {
+    const act = button.dataset.act;
+    button.onclick = () => {
+      if (act === 'guide') openGuide(el);
+      else if (act === 'challenge') ctx.openChallenge();
+      else if (act === 'game' && !hasPlayed()) openGuide(el, {first:true, start:()=>ctx.go('pregame')});
+      else ctx.go(act === 'game' ? 'pregame' : act);
+    };
+  });
+}
+
+function hasPlayed(){
+  try { return localStorage.getItem('dokidoki.guideSeen') === '1'; } catch { return true; }
 }

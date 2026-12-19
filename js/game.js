@@ -27,6 +27,8 @@ import * as engine from './engine.js';
 import { rank, RANK_COLORS, PITCH_TYPES } from './data.js';
 import * as data from './data.js';
 import { createFieldingView } from './fielding.js';
+import { startScene, readFactor } from './clutch.js';
+import { openChart } from './chart.js';
 import { openSubsMenu } from './subs.js';
 import { createCommentary } from './commentary.js';
 import { stadiumSVG } from './stadium.js';
@@ -540,6 +542,8 @@ export function createGameScreen(el, ctx) {
   let swingTimer = 0;
   let duckTimer = 0;
   let fieldView = null;          // 守備ビュー（fielding.js）
+  let guess = null;
+  let chartQueued = false;
   let subsMenu = null;           // 采配メニュー（subs.js）
   let ffView = null;             // 守備オートの早送り（fastforward.js）
   let ffDeclinedKey = '';        // 「ふつうに見る」を選んだ半イニング（その回は早送りしない）
@@ -759,7 +763,8 @@ export function createGameScreen(el, ctx) {
       <div class="runners"><i class="base b2" data-base="1"></i><i class="base b3" data-base="2"></i><i class="base b1" data-base="0"></i><i class="steal-runner" data-ref="steal-runner"></i></div>
     </div>
     <div class="gh-btns">
-      <button type="button" class="menu-btn subs-btn" data-ref="subs" title="選手交代（Esc）">さいはい</button>
+      <button type="button" class="menu-btn chart-btn" data-ref="chart" title="配球と狙い球（P）">配球</button>
+      <button type="button" class="menu-btn subs-btn" data-ref="subs" title="選手交代（Esc）">采配</button>
       <button type="button" class="menu-btn" data-ref="menu">メニュー</button>
     </div>
   </header>
@@ -770,7 +775,8 @@ export function createGameScreen(el, ctx) {
     <div class="stamina-row"><span class="lbl">スタミナ</span><div class="stamina-bar"><i data-ref="p-stamina"></i></div><b data-ref="p-stamina-num">100</b></div>
     <ul class="pitch-list" data-ref="p-pitches"></ul>
     <div class="skills" data-ref="p-skills"></div>
-    <div class="pitch-count"><span>投球数</span><b data-ref="p-count">0</b><span>奪三振</span><b data-ref="p-k">0</b><span>失点</span><b data-ref="p-r">0</b></div>
+    <div class="pitch-count"><span>投球数</span><b data-ref="p-count">0</b><span>奪三振</span><b data-ref="p-k">0</b><span>自責点</span><b data-ref="p-r">0</b></div>
+    <div class="pitch-read" data-ref="read"></div>
   </aside>
 
   <aside class="panel panel-right" data-ref="batter-panel">
@@ -849,6 +855,8 @@ export function createGameScreen(el, ctx) {
       lampsO: el.querySelectorAll('[data-lamps="o"] .cl'),
       bases: [q('[data-base="0"]'), q('[data-base="1"]'), q('[data-base="2"]')],
       menu: q('[data-ref="menu"]'),
+      read: q('[data-ref="read"]'),
+      chart: q('[data-ref="chart"]'),
       subs: q('[data-ref="subs"]'),
       pName: q('[data-ref="p-name"]'),
       pCond: q('[data-ref="p-cond"]'),
@@ -946,6 +954,7 @@ export function createGameScreen(el, ctx) {
       }
     });
     on(dom.menu, 'click', (e) => { e.preventDefault(); if (!subsMenu) ctx.go?.('title'); });
+    on(dom.chart, 'click', () => { dom.chart.blur(); handleKey('chart'); });
     on(dom.subs, 'click', (e) => {
       e.preventDefault();
       dom.subs.blur();
@@ -1068,7 +1077,13 @@ export function createGameScreen(el, ctx) {
       dom.pPitches.innerHTML = list.map((p, i) => `<li class="pitch-item${manualPitching() && userPitching && i === pitchIdx ? ' selected' : ''}" data-type="${esc(p.type)}" title="${esc(p.name)}${p.type !== 'fastball' ? ` 変化量${esc(p.level ?? 0)}` : ''}"><span><em class="pi-dir">${p.dir === '●' ? '' : esc(p.dir)}</em>${esc(p.name)}</span>${p.type !== 'fastball' ? levelBars(p.level, 'pi-lv') : ''}</li>`).join('');
       if (dom.pCond) dom.pCond.innerHTML = condHTML(pitcher);
       if (dom.pSkills) dom.pSkills.innerHTML = skillChips(pitcher);
-      dom.pCount.textContent = state.pitchCount?.[fSide] ?? 0;
+      dom.pCount.textContent = state.pitchesBy?.[pitcher.id] ?? 0;
+      const trend = engine.batteryReport(state);
+      const frequent = PITCH_TYPES[trend.readType]?.name;
+      dom.read.textContent = frequent
+        ? (userPitching ? frequent + 'を読まれそう！' : frequent + 'が多め。次は？')
+        : trend.seen ? '直近' + trend.seen + '球　高め ' + trend.high + '・低め ' + trend.low
+        : userPitching ? '球種と高さを変えてみよう' : '「配球」で次の１球を予想！';
       if (dom.pitcherChibi) {
         dom.pitcherChibi.style.setProperty('--team', state.teams[fSide]?.color || '#1E88E5');
         const body = dom.pitcherChibi.querySelector('.chibi-body');
@@ -1141,6 +1156,11 @@ export function createGameScreen(el, ctx) {
     if (dom.stealBtn) dom.stealBtn.classList.toggle('is-disabled', !canSteal && !steal);
     renderDial();
     renderControls();
+    const status = chartQueued ? '予約中' : guess === 'fast' ? '直球待ち' : guess === 'break' ? '変化待ち' : '配球';
+    if (dom.chart.dataset.status !== status) {
+      dom.chart.dataset.status = status;
+      dom.chart.textContent = status + (touchUI() ? '' : ' P');
+    }
     if (dom.subs) dom.subs.classList.toggle('is-disabled', !canOpenSubs() && !subsMenu);
     if (dom.ticker.textContent !== tickerText) { dom.ticker.textContent = tickerText; fitTicker(); }
     if (dom.keyHint) {
@@ -1564,6 +1584,7 @@ export function createGameScreen(el, ctx) {
     }
     updateChance(newAtBat);
     render();
+    if (chartQueued && canOpenSubs()) { showChart(); return; }
     scheduleAutoPitch();
   }
 
@@ -1863,7 +1884,7 @@ export function createGameScreen(el, ctx) {
     }
     const pitcher = engine.getPitcher(state);
     const ms = flightMsFor(pitcher, pitch.type);
-    const kmh = pitchKmh(pitcher, pitch.type);
+    const kmh = pitchKmh(pitcher, pitch.type, {pitch:pitch.loc});
     pitchOfAtBat++;
     let line = null;
     try { line = talk.prePitch(talkCtx({ firstPitch: pitchOfAtBat === 1 })); } catch (e) { console.warn(e); }
@@ -1912,7 +1933,7 @@ export function createGameScreen(el, ctx) {
       swingAnim(mode);
     }
     const A = batAssist();
-    const timing = clamp((t - flight.arrival) / (diff.timing * A.timing), -1, 1);
+    const timing = clamp((t - flight.arrival) / (diff.timing * A.timing * readFactor(guess,flight.pitch.type)), -1, 1);
     let pos = { x: Math.round(cursor.x * 100) / 100, y: Math.round(cursor.y * 100) / 100 };
     // 打撃アシストのカーソル拡大: batInput.assist で伝える。エンジンが対応していない（engine.BAT_ASSIST が無い）間は、
     // pos を投球の到達点へ 1/cursorScale に寄せて同じ判定を再現する（楕円の正規化距離 |loc−pos|/r が cursorScale 倍のカーソルと一致）
@@ -2073,6 +2094,7 @@ export function createGameScreen(el, ctx) {
   function handleContact(prev, res) {
     if (destroyed) return;
     showPitchInfo(prev, res?.event);
+    guess = null;
     if (res?.ball && !res.ball.isHomeRun && res.state?.pending) {
       // 守備の操作: ユーザーの守備中は fieldMode（auto = 即解決 / assist・manual = 守備ビュー）。
       // ユーザーの攻撃中は CPU 守備。watchPlays で CPU 守備ビュー（早送り・スキップ可）を見せるか決める
@@ -2561,7 +2583,7 @@ export function createGameScreen(el, ctx) {
     // ユーザーが投げた球: タイミング判定（ベスト / グッド / ふつう / ミス）も出す
     const g = flight?.grade && flight.pitch?.type === type ? flight.grade : null;
     if (dom.piGrade) {
-      dom.piGrade.textContent = g ? GRADES[g].label : '';
+      dom.piGrade.textContent = guess ? (readFactor(guess,type)>1 ? '読みどおり！しっぽブン！' : '読み外れ') : g ? GRADES[g].label : '';
       dom.piGrade.className = `pi-grade${g ? ` g-${g}` : ''}`;
     }
     restartAnim(dom.pitchInfo, 'show');
@@ -2989,6 +3011,26 @@ export function createGameScreen(el, ctx) {
       && !engine.isGameOver(state) && typeof openSubsMenu === 'function';
   }
 
+  function showChart() {
+    chartQueued = false;
+    cancel(autoPitchTimer);
+    autoPitchTimer = 0;
+    held.clear();
+    phase = 'menu';
+    const resume = value => {
+      subsMenu = null;
+      if (destroyed) return;
+      guess = userBatting() ? value : null;
+      phase = 'ready';
+      render();
+      scheduleAutoPitch();
+    };
+    try {
+      const close = openChart(el, state, resume, guess);
+      subsMenu = { close, handleKey(key){ if (key === 'esc') close(); } };
+    } catch (err) { console.error(err); resume(guess); }
+  }
+
   function openSubs() {
     if (!canOpenSubs()) return;
     cancel(autoPitchTimer);
@@ -3121,6 +3163,11 @@ export function createGameScreen(el, ctx) {
     if (subsMenu) { subsMenu.handleKey(key); return; }
     if (fieldView) { fieldView.handleKey(key, true); return; }
     if (phase === 'over' || phase === 'idle') return;
+    if (key === 'chart') {
+      if (canOpenSubs()) showChart();
+      else { chartQueued = !chartQueued; render(); }
+      return;
+    }
     if (key === 'esc') { if (canOpenSubs()) openSubs(); return; }
     const isArrow = !!ARROW_VEC[key];
     const fresh = isArrow && !held.has(key); // キーリピートは移動の継続としてのみ扱う
@@ -3391,6 +3438,7 @@ export function createGameScreen(el, ctx) {
     if (!state.userSide) state = { ...state, userSide: userHome ? 'home' : 'away' };
     // 自分で投げない試合形式: ユーザー側の継投（スタミナ切れ・終盤の抑え）もエンジンの CPU 采配に任せる
     state = { ...state, autoUserPitcher: true }; // 継投（スタミナ切れ・終盤の抑え）はエンジンの CPU 采配に任せる（さいはいで手動交代も可）
+    if (ctx.scenario) state = startScene(state,ctx.scenario);
     logSeen = (state.log || []).length;
     phase = 'idle';
     cursor = { x: 0, y: 0 };
@@ -3418,7 +3466,7 @@ export function createGameScreen(el, ctx) {
     tickerText = 'プレイボール！';
     render();
     phase = 'change';
-    showOverlay(`${inningLabel()} ${state.teams[lastBatting]?.name ?? ''}の攻撃`, 'プレイボール！', CHANGE_MS, () => {
+    showOverlay(`${inningLabel()} ${state.teams[lastBatting]?.name ?? ''}の攻撃`, ctx.scenario?.title || 'プレイボール！', CHANGE_MS, () => {
       lastResultAt = 0;
       enterReady();
     }, '', true);

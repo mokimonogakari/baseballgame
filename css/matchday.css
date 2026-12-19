@@ -1,0 +1,82 @@
+.matchday,.duel{position:absolute;inset:0;color:#493023;--ink:#533223;background:#7be3fa url(../assets/matchday.webp) center/cover no-repeat;font-weight:900}
+.matchday button,.duel button{color:var(--ink);font-weight:900;border:3px solid var(--ink);border-radius:22px;box-shadow:inset 0 4px #fff9,0 4px var(--ink),0 9px 0 #49241222;background:#fffbee;transition:transform .12s}
+.matchday button:focus-visible,.duel button:focus-visible{outline:5px solid #165fbd;outline-offset:4px}
+@media(hover:hover){.matchday button:hover,.duel button:hover{transform:translateY(-3px);filter:brightness(1.06)}}
+.matchday button:active,.duel button:active{transform:translateY(3px)}
+.md-logo{position:absolute;left:32px;top:22px;width:460px;text-align:center;transform:rotate(-5deg)}
+.md-logo h1{font-size:72px;line-height:1.03;letter-spacing:-.055em;font-weight:900;margin:0;color:#ff4c39;paint-order:stroke fill;-webkit-text-stroke:11px #fffdee;filter:drop-shadow(0 5px 0 #673622) drop-shadow(2px 0 #673622) drop-shadow(-2px -2px #673622);white-space:nowrap}
+.md-logo h1 span,.md-logo h1 b{display:block;-webkit-text-stroke:inherit;paint-order:stroke fill;font-weight:900;text-shadow:0 4px #ad361b}
+.md-logo h1 b{color:#177fd2;text-shadow:0 4px #144d9a}
+.md-logo h1 span:before,.md-logo h1 span:after{content:'★';display:inline-block;color:#ffcc24;font-size:.55em;vertical-align:middle;margin:0 16px;text-shadow:0 3px #dc7c1a;transform:rotate(-14deg)}
+.md-logo h1 span:after{transform:rotate(14deg)}
+.md-controls{position:absolute;top:210px;left:42px;width:438px;display:grid;gap:16px}
+.md-teams,.md-play,.md-tools{display:flex;align-items:center;justify-content:center}
+.md-teams{font-size:16px;letter-spacing:-.035em;gap:6px;height:59px;min-width:0}
+.md-teams b{max-width:148px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-teams i{color:#ab5832;font-size:15px}
+.md-teams>span:last-child{color:#166196;white-space:nowrap;font-size:16px}
+.md-teams .mchip{min-width:32px;padding:0;background:var(--c);width:32px;height:32px;border:2px solid var(--ink);border-radius:50%;font-size:16px;flex:none;color:white;display:grid;place-items:center}
+.matchday .md-play{font-size:33px;background:linear-gradient(#fff094,#ffc12e);height:88px;gap:10px;border-radius:28px;box-shadow:inset 0 5px #fff9,inset 0 -7px #ff991c,0 5px var(--ink),0 10px #44261122}
+.md-play svg{width:48px;transform:rotate(28deg)}
+.md-play small{font-size:17px}
+.md-play i{font-style:normal;font-size:24px}
+.md-options{display:grid;grid-template-columns:1fr 1fr;gap:15px 12px}
+.md-options button{height:87px;display:flex;justify-content:center;align-items:center;flex-direction:column;line-height:1.3;font-size:22px}
+.md-options b{font-weight:900}
+.md-options small{font-size:15px}
+.md-options .md-season{background:#97e7ff}
+.md-options button:nth-child(2){background:#ffb6a6}
+.md-options button:nth-child(3){background:#a2f0c2}
+.md-options button:nth-child(4){background:#ffe7a7}
+.md-tools{gap:10px}
+.md-tools button{flex:1;height:57px;font-size:19px}
+.md-credit{position:absolute;left:45px;bottom:11px;font-size:14px;color:#503726;text-shadow:0 1px 3px white}
+.matchday .fs-btn,body.compact .matchday .fs-btn{top:auto;left:506px;right:auto;bottom:58px;font-size:18px;height:53px}
+.duel{display:flex;align-items:center;justify-content:center;flex-direction:column;background-image:linear-gradient(#8ee8ffdf,#fff1b6e8),url(../assets/matchday.webp)}
+.duel-top{display:flex;align-items:center;justify-content:center}
+.duel-top button{position:absolute;left:32px;top:32px;font-size:25px;padding:8px 20px}
+.duel h1{font-size:56px;margin:0;font-weight:900;color:#d64028;paint-order:stroke fill;-webkit-text-stroke:9px #fff;text-shadow:0 6px #653820}
+.duel p{font-size:22px;margin:22px auto}
+.duel-list{display:flex;gap:24px}
+.duel-list button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:352px;height:325px;font-size:29px;border-radius:36px;padding:12px;background:linear-gradient(#fff,#fff6d9)}
+.duel-list b{font-weight:900}
+.duel-list strong{font-size:20px;color:#ab3524}
+.duel-list small{font-size:19px}
+.duel-tag{font-size:18px;color:#fff;border-radius:25px;padding:3px 18px;background:#ce432d}
+.duel-list button:last-child .duel-tag{background:#1a6caf}
+.duel-diamond{display:block;position:relative;width:68px;height:68px;background:#50c977;border:6px solid #db9250;box-shadow:0 0 0 4px #3b9057;transform:rotate(45deg);border-radius:6px;margin:19px}
+.duel-diamond i,.duel-diamond:after{position:absolute;width:23px;height:23px;background:white;border:3px solid var(--ink);border-radius:5px;top:-10px;right:-10px}
+.duel-diamond i:nth-child(2){left:-10px}
+.duel-diamond i:nth-child(3){left:-10px;top:auto;bottom:-10px}
+.duel-diamond i.full{background:#ffe433}
+.duel-diamond:after{content:'';top:auto;bottom:-10px;width:16px;height:16px}
+.game-header .gh-btns{gap:5px}
+.game-header .gh-btns .menu-btn{padding:0 10px;font-size:18px;border-radius:18px}
+.game .chance-banner,body.portrait .game .chance-banner{top:130px;font-size:32px;letter-spacing:2px;padding:0 24px;border-radius:32px}
+.pitch-read{border-top:1px solid #637597;padding-top:7px;font-size:14px;color:#a4f4dc;text-align:center}
+.tu-read,body.compact .pitch-read{display:none}
+body.portrait #touch-ui[data-mode="play"] .tu-read{display:block;position:absolute;top:calc(var(--pt-ctl) + 70px);left:4%;width:92%;max-height:calc(100dvh - var(--pt-ctl) - 270px - var(--tu-b));overflow:hidden;pointer-events:none}
+.tu-read span{display:block;background:#23395b;color:#b1f9df;line-height:38px;white-space:nowrap;text-align:center;border-radius:15px;font-size:15px;font-weight:800}
+.game .pitch-info .pi-grade{white-space:nowrap}
+.game .panel,.game .ticker{border-radius:21px}
+.game .panel{border-color:#48658c}
+.game .chibi-pitcher{filter:drop-shadow(0 3px 0 #1d24273b)}
+.chart-btn,.tu-chart{background:#9aeedc}
+.tu-top .tu-pill{min-width:58px;padding:0 10px!important}
+body.portrait .matchday{background:#fff2c9}
+body.portrait .matchday:before{content:'';position:absolute;inset:0 0 auto;height:calc(100% - 510px);background:linear-gradient(transparent 82%,#fff2c9),url(../assets/matchday.webp) right top / cover no-repeat}
+body.portrait .md-logo{left:12px;top:22px;width:46%}
+body.portrait .md-logo h1{font-size:36px;-webkit-text-stroke:6px #fffdee;text-shadow:none}
+body.portrait .md-logo h1 span:before,body.portrait .md-logo h1 span:after{margin:0 6px}
+body.portrait .md-controls{top:auto;bottom:76px;left:4%;width:92%}
+body.portrait .md-credit{left:4%;bottom:18px}
+body.portrait .matchday .fs-btn{left:auto;right:4%;bottom:10px;height:45px;font-size:17px}
+body.portrait .duel h1{font-size:37px}
+body.portrait .duel p{max-width:420px;font-size:18px;text-align:center}
+body.portrait .duel-list{flex-direction:column;gap:16px}
+body.portrait .duel-list button{width:438px;height:183px;position:relative;align-items:flex-start;padding:8px 0 8px 132px;gap:4px;font-size:25px}
+body.portrait .duel-diamond{position:absolute;left:8px}
+body.portrait .duel-top button{top:12px;left:16px;font-size:19px}
+body.portrait #touch-ui .tu-top{gap:4px}
+body.portrait #touch-ui .tu-top .tu-pill{padding:0 7px!important;font-size:clamp(13px,4vw,16px)}
+body.portrait #touch-ui .tu-mini .tu-steal{min-width:58px}

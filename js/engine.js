@@ -6,6 +6,7 @@
  * 打球・守備・走塁・選手交代の API は docs/ENGINE-API.md を参照。
  */
 import { PITCH_TYPES, PITCH_DIRECTIONS, SKILLS, playerCost, rank } from './data.js';
+import { scoutPitches, chaseAdjustment, swingRead } from './battery.js';
 
 export { PITCH_DIRECTIONS, SKILLS, playerCost };
 
@@ -1890,7 +1891,8 @@ function pitchCore(s, pitchInput, batInput, rng) {
   const ps = s.stats[pitcher.id];
   const pname = PITCH_TYPES[type].name;
   const event = {
-    kind: 'ball', text: '', runs: 0, pitch: { type, zone: pitchInput.zone, loc },
+    kind: 'ball', text: '', runs: 0, inning: s.inning, half: s.half,
+    pitch: { type, zone: pitchInput.zone, loc, count: { balls: s.balls, strikes: s.strikes } },
     batter: batter.id, pitcher: pitcher.id, swing: !!batInput, outcome: null,
   };
   if (type === 'fastball' && skillOn(pitcher, 'ノビ◎', s)) event.pitch.nobi = true;
@@ -2092,6 +2094,7 @@ function applyIntentionalWalk(s, rng) {
   const bs = s.stats[batter.id];
   const event = {
     kind: 'ibb', intentional: true, text: '', runs: 0, pitch: null,
+    inning: s.inning, half: s.half,
     batter: batter.id, pitcher: pitcher.id, swing: false, outcome: 'ball',
   };
   if (s.pendingSteal) {
@@ -3095,6 +3098,11 @@ export function resolveBattedBall(state, ball, fielding, rng = Math.random) {
 /* CPU 思考                                                            */
 /* ------------------------------------------------------------------ */
 
+/** UI・CPU 共通。投球前にわかる傾向のみを返す。 */
+export function batteryReport(state) {
+  return scoutPitches(state.log, getPitcher(state).id);
+}
+
 /**
  * CPU 投手の配球。打席の初球前に申告敬遠を選んだ場合は { intentional: true } を返す
  * （pitchContact / resolvePitch に渡すと投球なしで 'ibb' になる。UI は投球アニメを省略できる）。
@@ -3109,6 +3117,13 @@ export function choosePitch(state, rng = Math.random) {
   const types = ['fastball', ...pitches.map((p) => p.type)];
   const fam2 = (t) => !!PITCH_TYPES[t]?.fastballFamily;
   const weights = [45, ...pitches.map((p) => (fam2(p.type) ? 18 : 10) + (p.level ?? 3) * 3.6)];
+  // 空振りを取れた球は続けることもあるが、連投を読まれる前に緩急をつける。
+  const report = scoutPitches(state.log, pitcher.id);
+  const last = types.indexOf(report.lastType);
+  if (last >= 0 && state.balls < 3) {
+    if (report.lastMiss && state.strikes > 0) weights[last] *= 1.35;
+    if (report.streak >= 2) weights[last] *= report.streak >= 3 ? 0.32 : 0.58;
+  }
   // 追い込んだら変化球を増やす
   if (state.strikes === 2) for (let i = 1; i < weights.length; i++) if (!fam2(types[i])) weights[i] *= 1.5;
   if (state.balls === 3) for (let i = 0; i < weights.length; i++) if (fam2(types[i])) weights[i] *= 2;
@@ -3133,7 +3148,7 @@ export function choosePitch(state, rng = Math.random) {
   const pitch = { type, zone };
   // 釣り球: 追い込んだら（またはときどき）コーナーからゾーン外へ狙いをずらす
   const waste = state.balls === 3 ? TUNING.wasteThreeBall : state.strikes === 2 ? TUNING.wasteTwoStrike : TUNING.wasteBase;
-  if (rng() < waste) {
+  if (rng() < waste + chaseAdjustment(report, state.balls, state.strikes)) {
     const ox = zone.x === 1 ? 0 : (zone.x - 1) * TUNING.wasteOffset;
     const oy = zone.y === 1 ? TUNING.wasteOffset : (zone.y - 1) * TUNING.wasteOffset;
     pitch.offset = { x: ox, y: oy };
@@ -3176,12 +3191,13 @@ export function chooseSwing(state, pitch, rng = Math.random) {
   if (rng() >= rate) return null;
   const cont = eb.contact;
   const noise = T.posNoiseBase + ((100 - cont) / 100) * T.posNoiseContact;
-  const pos = { x: r2(loc.x + gauss(rng) * noise), y: r2(loc.y + gauss(rng) * noise) };
+  const read = swingRead(scoutPitches(state.log, pitcher.id), PITCH_SPEED, pitch.type, loc.y, st);
+  const pos = { x: r2(loc.x + gauss(rng) * noise), y: r2(loc.y + gauss(rng) * noise * read.verticalScale + read.verticalBias) };
   const zone = { x: clamp(Math.round(pos.x) + 1, 0, 2), y: clamp(Math.round(pos.y) + 1, 0, 2) };
   const ep = effectiveStats(state, pitcher, { batter, pitcher, type: pitch.type });
   const v = velocityAbility(ep.velocity ?? pitcher.pitching?.velocity ?? 135) / 99;
   const tSigma = T.timingBase + v * T.timingVel + ((100 - clamp(cont, 1, 99)) / 100) * T.timingContact + (pt.read - 0.15) * T.timingRead;
-  const timing = clamp(gauss(rng) * tSigma, -1, 1);
+  const timing = clamp(gauss(rng) * tSigma * read.timingScale + read.timingBias, -1, 1);
   const mode = eb.power >= 75 && state.strikes < 2 && rng() < T.powerModeRate ? 'power' : 'meet';
   return { zone, pos, mode, timing };
 }

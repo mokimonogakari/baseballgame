@@ -12,6 +12,8 @@ import { initTouch, canFullscreen, isFullscreenOrStandalone, enterFullscreen } f
 import { renderPregame, exhibitionOptions, exhibitionTeam } from './pregame.js';
 import { renderSeason } from './season.js';
 
+import { showScenes, recordVictory } from './clutch.js';
+
 const stage = document.getElementById('stage');
 const wrap = document.getElementById('stage-wrap');
 const screens = {};
@@ -268,7 +270,7 @@ function go(name, payload) {
   current = name;
   document.body.dataset.screen = name;
   try {
-    if (name === 'title') music.play('title');
+    if (name === 'title' || name === 'clutch') music.play('title');
     else if (name === 'team' || name === 'teamedit' || name === 'pregame' || name === 'season') music.play('title');
     else if (name === 'settings') music.play('settings');
     else if (name === 'game') music.play('game');
@@ -287,15 +289,33 @@ function go(name, payload) {
   el.innerHTML = '';
   fitStage(); // 縦向きは画面ごとにステージの大きさが違う。描画の前に合わせる（試合画面の文字幅の計算などのため）
   if (name === 'title') { renderTitle(el, ctx); addFullscreenButton(el); }
+  else if (name === 'clutch') screenCtl = showScenes(el,ctx);
   else if (name === 'team') renderTeam(el, ctx);
   else if (name === 'settings') renderSettings(el, ctx);
   else if (name === 'teamedit') editScreen = renderTeamEdit(el, ctx);
   else if (name === 'pregame') screenCtl = renderPregame(el, ctx, payload && payload.team ? payload : exhibitionOptions(ctx));
   else if (name === 'season') screenCtl = renderSeason(el, ctx, payload || {});
   else if (name === 'game') {
-    gameScreen = createGameScreen(el, payload && payload.match ? matchCtx(payload.match) : gameCtx());
+    const match = payload?.match ? matchCtx(payload.match) : gameCtx();
+    if (payload?.scenario) {
+      match.scenario = payload.scenario;
+      match.userHome = payload.scenario.home;
+      match.settings = { ...settings, innings: 9, pitchMode: 'manual' };
+    }
+    gameScreen = createGameScreen(el, match);
     gameScreen.start();
-  } else if (name === 'result') renderResult(el, ctx, boxScore(payload), payload);
+  } else if (name === 'result') {
+    const box = boxScore(payload);
+    recordVictory(payload,box.R);
+    const resultCtx = payload.scenario ? { ...ctx, go: name => go(name, name === 'game' ? {scenario:payload.scenario} : undefined) } : ctx;
+    renderResult(el, resultCtx, box, payload);
+    if (payload.scenario) {
+      el.querySelector('[data-act="again"]').textContent = '同じ場面に挑戦';
+      const select = el.querySelector('[data-act="team"]');
+      select.textContent = '別の場面へ';
+      select.onclick = () => go('clutch');
+    }
+  }
   hud.sync();
   fitStage(); // 縦向きでは画面ごとにステージの形が変わる
 }
@@ -303,7 +323,7 @@ function go(name, payload) {
 /** タイトルの「全画面」ボタン（Fullscreen API があり、まだ全画面・ホーム画面アプリでないときだけ） */
 function addFullscreenButton(el) {
   if (!canFullscreen() || isFullscreenOrStandalone()) return;
-  const host = el.querySelector('.title') || el;
+  const host = el.querySelector('.matchday') || el;
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'fs-btn';
@@ -322,7 +342,7 @@ document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 const KEYMAP = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   z: 'z', Z: 'z', x: 'x', X: 'x', Enter: 'enter', Escape: 'esc',
-  s: 'steal', S: 'steal', c: 'bunt', C: 'bunt',
+  p: 'chart', P: 'chart', s: 'steal', S: 'steal', c: 'bunt', C: 'bunt',
   v: 'center', V: 'center', Shift: 'center', // ミートカーソルを中心へ戻す
 };
 
@@ -333,7 +353,8 @@ function typingTarget(e) {
 
 window.addEventListener('keydown', (e) => {
   if (document.body.classList.contains('challenge-open')) return;
-  if (typingTarget(e)) return;
+  if (typingTarget(e) || e.target.closest?.('dialog[open]')) return;
+  if (current === 'game' && e.key === 'Enter' && e.target.closest?.('button')) return;
   if (oppModal) {
     const k = KEYMAP[e.key];
     if (k || e.key === ' ') { e.preventDefault(); if (k) oppModal.key(k); }
@@ -343,10 +364,13 @@ window.addEventListener('keydown', (e) => {
   if (current === 'game' && (key === 'up' || key === 'down' || key === 'left' || key === 'right' || e.key === ' ')) e.preventDefault();
   if (!key) return;
   if (current === 'title') {
-    if (isGuideOpen()) { if (key === 'enter' || key === 'esc' || key === 'z' || key === 'x') { e.preventDefault(); closeGuide(); } }
+    if (isGuideOpen()) {
+      if (key === 'esc' || key === 'x') { e.preventDefault(); closeGuide(); }
+      else if (key === 'z' || (key === 'enter' && !e.target.closest?.('button'))) { e.preventDefault(); screens.title.querySelector('.gd-close')?.click(); }
+    }
     else if (key === 'enter' && !(e.target.closest && e.target.closest('button'))) go('pregame');
   }
-  else if (current === 'pregame' || current === 'season') { if (screenCtl) screenCtl.handleKey(key, e); }
+  else if (current === 'pregame' || current === 'season' || current === 'clutch') { if (screenCtl) screenCtl.handleKey(key, e); }
   else if (current === 'team' || current === 'settings') { if (key === 'esc') go('title'); }
   else if (current === 'teamedit') { if (editScreen) { if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); editScreen.handleKey(key); } }
   else if (current === 'game') {
@@ -354,7 +378,8 @@ window.addEventListener('keydown', (e) => {
     if (gameScreen) gameScreen.handleKey(key);
   }
   else if (current === 'result') {
-    if (key === 'enter') go('game');
+    if (screens.result.querySelector('.match-book')) return;
+    if (key === 'enter' && !e.target.closest?.('button')) screens.result.querySelector('[data-act="again"]')?.click();
     else if (key === 'esc') go('title');
   }
 });
